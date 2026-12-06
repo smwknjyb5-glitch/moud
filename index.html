@@ -4,10 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>المدرّس الخصوصي — شرح خطوات حل التمرين</title>
- <meta property="og:image" content="https://smwknjyb5-glitch.github.io/moud/moud.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="صورة تطبيق  المدرس">
 <style>
 :root{--bg:#f6f4ee;--card:#fff;--ink:#1d2b3a;--mut:#667;--acc:#0f766e;--acc2:#b45309;--bd:#ddd8c8}
 @media(prefers-color-scheme:dark){:root{--bg:#14181d;--card:#1d242c;--ink:#e8e6df;--mut:#9aa;--acc:#2dd4bf;--acc2:#fbbf24;--bd:#33404d}}
@@ -36,6 +32,8 @@ small{color:var(--mut)}
 .hi{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--bd);padding:8px 0}
 .hi b{display:block;font-size:.95rem}.hi small{display:block}
 .hi button{padding:6px 10px;font-size:.85rem}
+.ptitle{display:none;font-weight:700;margin-bottom:8px;padding-bottom:6px;border-bottom:2px solid var(--acc)}
+@media print{:root{--bg:#fff;--card:#fff;--ink:#000;--mut:#444;--bd:#bbb}.wrap>*:not(#out){display:none!important}#out .btns{display:none}#out{border:0}.ptitle{display:block}.step,.gr{break-inside:avoid}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 </head>
 <body>
@@ -62,6 +60,22 @@ small{color:var(--mut)}
 </div>
 
 <div class="card" id="out" style="display:none"></div>
+
+<details class="card">
+ <summary>🖼️ ارسم لي صورة من وصف</summary>
+ <textarea id="idesc" placeholder="مثال: مثلث قائم الزاوية مع الارتفاع، أو خلية نباتية، أو دارة كهربائية بسيطة"></textarea>
+ <div class="btns"><button id="igen">ارسم</button></div>
+ <div id="iout"></div>
+ <small>الرسم توضيحي (SVG) وليس صورة فوتوغرافية.</small>
+</details>
+
+<details class="card">
+ <summary>🔎 ابحث عن صورة</summary>
+ <div class="row"><div style="flex:3"><input id="sq" placeholder="مثال: ألبرت أينشتاين، خلية نباتية، دارة كهربائية"></div>
+ <div><select id="slang"><option value="ar">العربية</option><option value="fr">Français</option><option value="en">English</option></select></div></div>
+ <div class="btns"><button id="sgo">ابحث</button></div>
+ <div id="sout"></div>
+</details>
 
 <details class="card" open>
  <summary>📚 النتائج المحفوظة</summary>
@@ -103,16 +117,16 @@ function sysPrompt(hintOnly){
  :`حلّ التمرين خطوة بخطوة، وفي كل خطوة اشرح السبب وليس الحساب فقط، وأشر إلى الأخطاء الشائعة عند الحاجة. أجب بـ JSON فقط دون أي نص آخر ودون علامات markdown: {"steps":[{"title":"عنوان قصير","explanation":"الشرح","calc":"العملية الرياضية إن وجدت"}],"answer":"النتيجة النهائية"}`+GRAPH);
 }
 
-async function ask(text,hintOnly){
+async function ask(text,hintOnly,custom){
  const key=$('key').value.trim(),prov=$('prov').value;
  if(!key)throw new Error('أدخل مفتاح API أولًا من قسم الإعدادات.');
- const sp=sysPrompt(hintOnly);let raw;
+ const sp=custom||sysPrompt(hintOnly),im=custom?null:img;let raw;
  if(prov==='gemini'){
-  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GEMINI_MODEL+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:sp}]},contents:[{role:'user',parts:[...(img?[{inlineData:{mimeType:'image/jpeg',data:img}}]:[]),{text:'التمرين:\n'+(text||'التمرين في الصورة المرفقة.')}]}],generationConfig:{responseMimeType:'application/json',temperature:.3}})});
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GEMINI_MODEL+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:sp}]},contents:[{role:'user',parts:[...(im?[{inlineData:{mimeType:'image/jpeg',data:im}}]:[]),{text:'التمرين:\n'+(text||'التمرين في الصورة المرفقة.')}]}],generationConfig:{responseMimeType:'application/json',temperature:.3}})});
   const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'خطأ في الاتصال');
   raw=d.candidates?.[0]?.content?.parts?.[0]?.text||'';
  }else{
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:CLAUDE_MODEL,max_tokens:3500,system:sp,messages:[{role:'user',content:[...(img?[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:img}}]:[]),{type:'text',text:'التمرين:\n'+(text||'التمرين في الصورة المرفقة.')}]}]})});
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:CLAUDE_MODEL,max_tokens:3500,system:sp,messages:[{role:'user',content:[...(im?[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:im}}]:[]),{type:'text',text:'التمرين:\n'+(text||'التمرين في الصورة المرفقة.')}]}]})});
   const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'خطأ في الاتصال');
   raw=d.content?.map(c=>c.text||'').join('')||'';
  }
@@ -193,8 +207,48 @@ let clr=0;
 $('hclr').onclick=()=>{if(!clr){clr=1;$('hclr').textContent='اضغط مرة أخرى للتأكيد';setTimeout(()=>{clr=0;$('hclr').textContent='مسح الكل'},3000)}else{store.set('tutor_hist','[]');clr=0;$('hclr').textContent='مسح الكل';renderHist()}};
 renderHist();
 
+const SVGP=`أنت رسّام تعليمي. ارسم ما يصفه المستخدم كرسم SVG توضيحي بسيط وواضح: viewBox="0 0 600 400"، خلفية بيضاء، ألوان متباينة، أسماء وعناوين عربية قصيرة بخط sans-serif عند الحاجة، دون صور خارجية ودون سكربت، واستعمل علامات اقتباس مفردة داخل SVG. أجب بـ JSON فقط: {"svg":"<svg ...>...</svg>","caption":"وصف قصير"}`;
+function cleanSvg(s){
+ const d=new DOMParser().parseFromString(s,'image/svg+xml'),r=d.documentElement;
+ if(!r||r.nodeName!=='svg'||d.querySelector('parsererror'))return null;
+ r.querySelectorAll('script,foreignObject,image,iframe').forEach(n=>n.remove());
+ r.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{if(/^on/i.test(a.name)||/javascript:/i.test(a.value))n.removeAttribute(a.name)}));
+ const vb=(r.getAttribute('viewBox')||'0 0 600 400').split(/[\s,]+/).map(Number);
+ r.setAttribute('viewBox',vb.join(' '));r.setAttribute('width',vb[2]);r.setAttribute('height',vb[3]);r.setAttribute('xmlns','http://www.w3.org/2000/svg');
+ return new XMLSerializer().serializeToString(r);
+}
+function saveBlob(b,name){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$('igen').onclick=async()=>{
+ const t=$('idesc').value.trim();if(!t){alert('اكتب وصف الصورة أولًا');return}
+ const o=$('iout');o.innerHTML='<p>⏳ جارٍ الرسم…</p>';$('igen').disabled=true;
+ try{
+  const d=await ask(t,false,SVGP),s=cleanSvg(d.svg||'');
+  if(!s)throw new Error('تعذّر رسم الصورة، أعد المحاولة بوصف أوضح.');
+  const u='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
+  o.innerHTML=`<img src="${u}" alt="" style="width:100%;background:#fff;border:1px solid var(--bd);border-radius:10px;margin-top:8px"><p>${esc(d.caption)}</p><div class="btns"><button class="alt" id="dpng">⬇ PNG</button><button class="alt" id="dsvg">⬇ SVG</button></div>`;
+  $('dsvg').onclick=()=>saveBlob(new Blob([s],{type:'image/svg+xml'}),'drawing.svg');
+  $('dpng').onclick=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.width*2;c.height=im.height*2;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);c.toBlob(b=>saveBlob(b,'drawing.png'))};im.src=u};
+ }catch(e){o.innerHTML='<p class="err">'+esc(e.message)+'</p>'}
+ $('igen').disabled=false;
+};
+$('sgo').onclick=async()=>{
+ const q=$('sq').value.trim();if(!q){alert('اكتب ما تبحث عنه');return}
+ const o=$('sout');o.innerHTML='<p>⏳ جارٍ البحث…</p>';
+ try{
+  const r=await fetch('https://'+$('slang').value+'.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(q)+'&gsrlimit=12&prop=pageimages|info&piprop=thumbnail&pithumbsize=500&inprop=url&format=json&origin=*');
+  const d=await r.json();
+  const ps=Object.values(d.query?.pages||{}).filter(p=>p.thumbnail).sort((a,b)=>a.index-b.index).slice(0,6);
+  if(!ps.length){o.innerHTML='<p>لم أجد صورًا. جرّب كلمة أخرى أو لغة أخرى.</p>';return}
+  o.innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px">'+ps.map((p,i)=>`<div style="text-align:center"><img src="${esc(p.thumbnail.source)}" alt="" style="width:100%;height:150px;object-fit:cover;border-radius:10px;border:1px solid var(--bd)"><div style="font-size:.85rem">${esc(p.title)}</div><div class="btns" style="justify-content:center;margin-top:4px"><button class="alt" data-i="${i}">⬇ تحميل</button><a href="${esc(p.fullurl)}" target="_blank" rel="noopener" style="color:var(--acc);font-size:.85rem;align-self:center">المصدر</a></div></div>`).join('')+'</div><small>الصور من ويكيبيديا، ولكل صورة رخصة خاصة: راجعها في صفحة المصدر قبل نشرها.</small>';
+  o.onclick=async e=>{
+   const i=e.target.dataset.i;if(i===undefined)return;const p=ps[i];
+   try{const b=await (await fetch(p.thumbnail.source)).blob();saveBlob(b,(p.title||'image').replace(/[^\w\u0600-\u06FF]+/g,'_')+(b.type.includes('png')?'.png':'.jpg'))}
+   catch(err){window.open(p.thumbnail.source,'_blank')}
+  };
+ }catch(e){o.innerHTML='<p class="err">تعذّر البحث. تحقق من الاتصال.</p>'}
+};
 function render(hint){
- const o=$('out');let h='';
+ const o=$('out');let h=`<div class="ptitle">${esc($('subj').value)} — ${esc($('ex').value.trim().slice(0,300))}</div>`;
  data.steps.slice(0,shown).forEach((s,i)=>{
   h+=`<div class="step"><h3>${hint?'💡':'الخطوة '+(i+1)+':'} ${esc(s.title)}</h3><div>${esc(s.explanation)}</div>${s.calc?`<div class="calc">${esc(s.calc)}</div>`:''}</div>`;
  });
@@ -203,11 +257,12 @@ function render(hint){
  if(!hint){
   h+=`<div class="btns">`;
   if(shown<data.steps.length)h+=`<button id="nx">الخطوة التالية ◀</button><button class="alt" id="all">أظهر الكل</button>`;
-  h+=`<button class="alt" id="why">لم أفهم، بسّط أكثر</button></div>`;
+  h+=`<button class="alt" id="why">لم أفهم، بسّط أكثر</button><button class="alt" id="pdf">📄 حفظ PDF</button></div>`;
  }
  o.innerHTML=h;o.style.display='block';
  if($('nx'))$('nx').onclick=()=>{shown++;render(hint)};
  if($('all'))$('all').onclick=()=>{shown=data.steps.length;render(hint)};
+ if($('pdf'))$('pdf').onclick=()=>{shown=data.steps.length;render(hint);const t0=document.title;document.title='حل-'+($('ex').value.trim().slice(0,30)||'تمرين');setTimeout(()=>{window.print();document.title=t0},150)};
  if($('why'))$('why').onclick=()=>run(false,'\n\n(الشرح السابق لم يكن واضحًا. أعد الشرح بأسلوب أبسط وبخطوات أصغر وأمثلة.)');
 }
 async function run(hint,extra){
@@ -223,3 +278,4 @@ $('hintBtn').onclick=()=>run(true);
 </script>
 </body>
 </html>
+ 
